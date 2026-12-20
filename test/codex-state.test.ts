@@ -276,22 +276,19 @@ describe("codex-state", () => {
     expect(state.listWorkspaces()).toEqual(["/workspace/a", "/workspace/z"]);
   });
 
-  it("listModels exposes only the curated model options", async () => {
+  it("listModels reads the visible models from models_cache.json", async () => {
     const state = await loadCodexState({
       modelsJson: JSON.stringify({
         models: [
           { slug: "gpt-5.4", display_name: "GPT-5.4" },
-          { slug: "secret", display_name: "Secret", visibility: "hidden" },
-          { slug: "o3", display_name: "o3", visibility: "public" },
+          { slug: "secret", display_name: "Secret", visibility: "hide" },
+          { slug: "o3", display_name: "o3", visibility: "list" },
         ],
       }),
     });
 
     expect(state.listModels()).toEqual([
-      { slug: "gpt-5.6-terra", displayName: "GPT-5.6 Terra" },
-      { slug: "gpt-5.6-luna", displayName: "GPT-5.6 Luna" },
-      { slug: "gpt-6-sol", displayName: "GPT-6 Sol" },
-      { slug: "gpt-6-luna", displayName: "GPT-6 Luna" },
+      { slug: "o3", displayName: "o3" },
     ]);
   });
 
@@ -303,15 +300,15 @@ describe("codex-state", () => {
     expect(invalidState.listModels()).toEqual(invalidState.FALLBACK_MODELS);
   });
 
-  it("listModels ignores models_cache.json so the picker remains curated", async () => {
+  it("listModels reads models_cache.json from CODEX_HOME when set", async () => {
     const state = await loadCodexState({
       codexHome: "/home/codex/.codex",
       modelsJson: JSON.stringify({
-        models: [{ slug: "gpt-5.6-terra", display_name: "GPT-5.6 Terra" }],
+        models: [{ slug: "gpt-5.6-terra", display_name: "GPT-5.6 Terra", visibility: "list" }],
       }),
     });
 
-    expect(state.listModels()).toEqual(state.FALLBACK_MODELS);
+    expect(state.listModels()).toEqual([{ slug: "gpt-5.6-terra", displayName: "GPT-5.6 Terra" }]);
   });
 
   it("getThread returns null when not found", async () => {

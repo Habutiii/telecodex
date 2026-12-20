@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 export interface CodexThreadRecord {
@@ -17,10 +17,9 @@ export interface CodexModelRecord {
 }
 
 export const FALLBACK_MODELS: CodexModelRecord[] = [
+  { slug: "gpt-5.6-sol", displayName: "GPT-5.6 Sol" },
   { slug: "gpt-5.6-terra", displayName: "GPT-5.6 Terra" },
   { slug: "gpt-5.6-luna", displayName: "GPT-5.6 Luna" },
-  { slug: "gpt-6-sol", displayName: "GPT-6 Sol" },
-  { slug: "gpt-6-luna", displayName: "GPT-6 Luna" },
 ];
 
 type DatabaseCtor = new (
@@ -128,7 +127,28 @@ export function listWorkspaces(): string[] {
 }
 
 export function listModels(): CodexModelRecord[] {
-  return FALLBACK_MODELS;
+  const modelsPath = getModelsCachePath();
+  if (!modelsPath || !existsSync(modelsPath)) {
+    return FALLBACK_MODELS;
+  }
+
+  try {
+    const payload = JSON.parse(readFileSync(modelsPath, "utf8")) as {
+      models?: Array<{ slug?: unknown; display_name?: unknown; visibility?: unknown }>;
+    };
+    const models = (payload.models ?? [])
+      .filter((model) => model && typeof model === "object")
+      .filter((model) => model.visibility === "list")
+      .map((model) => ({
+        slug: typeof model.slug === "string" ? model.slug : "",
+        displayName: typeof model.display_name === "string" ? model.display_name : "",
+      }))
+      .filter((model) => model.slug && model.displayName);
+
+    return models.length > 0 ? models : FALLBACK_MODELS;
+  } catch {
+    return FALLBACK_MODELS;
+  }
 }
 
 function mapThreadRow(row: ThreadRow): CodexThreadRecord {
@@ -180,4 +200,9 @@ function getCodexDir(): string | null {
 
   const home = process.env.HOME?.trim();
   return home ? path.join(home, ".codex") : null;
+}
+
+function getModelsCachePath(): string | null {
+  const codexDir = getCodexDir();
+  return codexDir ? path.join(codexDir, "models_cache.json") : null;
 }
